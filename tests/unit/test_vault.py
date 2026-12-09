@@ -1,11 +1,8 @@
 import pytest
-import sys
-import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'app'))
-
-from vault import Vault, AadhaarData
-from token_manager import mask_aadhaar, mask_email, mask_phone
+from app.vault import Vault, AadhaarData
+from app.token.manager import mask_aadhaar, mask_email, mask_phone
+from app.core.security import SecurityValidator
 
 
 class TestVault:
@@ -117,11 +114,7 @@ class TestSecurity:
     """Test security validation"""
 
     def setup_method(self):
-        try:
-            from security import SecurityValidator
-            self.validator = SecurityValidator()
-        except ImportError:
-            pytest.skip("Security module not available")
+        self.validator = SecurityValidator()
 
     def test_valid_aadhaar(self):
         """Test valid Aadhaar number"""
