@@ -73,3 +73,5 @@ Thumbs.db
 
 # Key rotation metadata
 key_metadata.json
+.kilo
+.opencode
