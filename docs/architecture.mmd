@@ -1,0 +1,32 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#4477aa', 'edgeLabelBackground': '#ffffff'}}}%%
+graph LR
+    subgraph "Browser (host)"
+        User[User<br/>index.html + demo.html]
+    end
+
+    subgraph "Docker network: aadhaar-network"
+        subgraph "web container"
+            Web["web — nginx :8081<br/>Serves index.html, demo.html, logo.svg"]
+        end
+
+        subgraph "business-api container"
+            Biz["business-api :8000<br/>FastAPI<br/>SQLite: user_id + reference_key only"]
+        end
+
+        subgraph "vault-api container"
+            Vault["vault-api :8001<br/>FastAPI<br/>In-memory encrypted store"]
+            HSM["Mock HSM (default)<br/>SoftHSM2 via PKCS#11 if configured"]
+            Vault -->|encrypt / decrypt| HSM
+        end
+    end
+
+    User -->|:8081| Web
+    User -->|:8000 register · retrieve · list| Biz
+    User -->|:8001 masked · delete| Vault
+    Biz -->|tokenize / detokenize<br/>internal only| Vault
+
+    style User fill:#F5F5F5
+    style Web fill:#FFD700
+    style Biz fill:#90EE90
+    style Vault fill:#87CEEB
+    style HSM fill:#4477aa,color:#ffffff

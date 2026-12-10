@@ -1,0 +1,2090 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="Interactive visual demo for the Aadhaar Secure Vault POC: register, retrieve, list, mask and delete tokenized Aadhaar data via business-api and vault-api."
+    />
+    <title>Aadhaar Secure Vault — Visual Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-primary: #000000;
+        --bg-secondary: #0a0a0a;
+        --bg-tertiary: #111111;
+        --bg-card: #0f0f0f;
+        --text-primary: #ffffff;
+        --text-secondary: #888888;
+        --text-tertiary: #555555;
+        --accent: #ffffff;
+        --border: #222222;
+        --code-bg: #0c0c0c;
+        --code-text: #f0f0f0;
+        --code-comment: #404040;
+        --code-string: #4ade80;
+        --code-key: #f472b6;
+        --code-value: #60a5fa;
+        --green: #22c55e;
+        --green-dim: #14532d;
+        --red: #ef4444;
+        --red-dim: #431407;
+        --amber: #f59e0b;
+        --radius: 8px;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg-primary: #ffffff;
+          --bg-secondary: #fafafa;
+          --bg-tertiary: #f5f5f5;
+          --bg-card: #ffffff;
+          --text-primary: #111111;
+          --text-secondary: #666666;
+          --text-tertiary: #999999;
+          --accent: #000000;
+          --border: #e5e5e5;
+          --code-bg: #1a1a1a;
+          --code-text: #f0f0f0;
+          --code-comment: #666666;
+          --red-dim: #fef2f2;
+          --green-dim: #f0fdf4;
+        }
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--text-primary);
+        background: var(--bg-primary);
+        color-scheme: dark;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      @media (prefers-color-scheme: light) {
+        body {
+          color-scheme: light;
+        }
+      }
+
+      .container {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 1.5rem;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      a:focus-visible,
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--text-primary);
+        outline-offset: 2px;
+      }
+
+      .skip-link {
+        position: absolute;
+        top: -100%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--text-primary);
+        color: var(--bg-primary);
+        padding: 0.75rem 1.5rem;
+        border-radius: 0 0 8px 8px;
+        z-index: 1000;
+        font-weight: 500;
+        font-size: 0.875rem;
+      }
+
+      .skip-link:focus {
+        top: 0;
+        text-decoration: none;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(0, 0, 0, 0.9);
+        backdrop-filter: blur(16px);
+        border-bottom: 1px solid var(--border);
+        padding: 0.75rem 0;
+      }
+
+      @media (prefers-color-scheme: light) {
+        header {
+          background: rgba(255, 255, 255, 0.9);
+        }
+      }
+
+      .header-content {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 36px;
+        gap: 1rem;
+      }
+
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--text-primary);
+      }
+
+      .logo:hover {
+        opacity: 0.7;
+      }
+
+      .logo-text {
+        font-size: 0.9375rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .logo-sub {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        border: 1px solid var(--border);
+        border-radius: 9999px;
+        padding: 0.125rem 0.5rem;
+      }
+
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      nav a {
+        color: var(--text-secondary);
+        font-size: 0.8125rem;
+        font-weight: 500;
+        padding: 0.375rem 0.625rem;
+        border-radius: 4px;
+        transition: all 0.15s ease;
+      }
+
+      nav a:hover {
+        color: var(--text-primary);
+        opacity: 1;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        padding: 0.625rem 1.125rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        font-family: inherit;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        border: none;
+        touch-action: manipulation;
+        white-space: nowrap;
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: wait;
+        transform: none !important;
+      }
+
+      .btn-primary {
+        background: var(--text-primary);
+        color: var(--bg-primary);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        opacity: 0.85;
+        transform: translateY(-1px);
+        color: var(--bg-primary);
+      }
+
+      .btn-secondary {
+        background: transparent;
+        color: var(--text-primary);
+        border: 1px solid var(--border);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        border-color: var(--text-secondary);
+      }
+
+      .btn-accent {
+        background: #22c55e;
+        color: #000;
+      }
+
+      .btn-accent:hover:not(:disabled) {
+        background: #16a34a;
+        transform: translateY(-1px);
+        color: #000;
+      }
+
+      .btn-danger {
+        background: transparent;
+        color: var(--red);
+        border: 1px solid var(--red);
+      }
+
+      .btn-danger:hover:not(:disabled) {
+        background: var(--red);
+        color: #fff;
+      }
+
+      .btn-sm {
+        padding: 0.375rem 0.75rem;
+        font-size: 0.8125rem;
+      }
+
+      .btn-nav {
+        padding: 0.375rem 0.75rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+      }
+
+      .btn-copy {
+        padding: 0.25rem 0.625rem;
+        font-size: 0.75rem;
+        flex-shrink: 0;
+      }
+
+      main {
+        padding: 2.5rem 0 4rem;
+      }
+
+      .hero {
+        text-align: center;
+        padding: 1rem 0 2rem;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.375rem 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: 9999px;
+        margin-bottom: 1rem;
+      }
+
+      .badge-dot {
+        width: 6px;
+        height: 6px;
+        background: #22c55e;
+        border-radius: 50%;
+      }
+
+      .hero h1 {
+        font-size: clamp(1.75rem, 4vw, 2.5rem);
+        font-weight: 700;
+        line-height: 1.15;
+        margin-bottom: 0.75rem;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+
+      .hero-subtitle {
+        font-size: 1rem;
+        color: var(--text-secondary);
+        max-width: 620px;
+        margin: 0 auto;
+        line-height: 1.6;
+      }
+
+      .flow {
+        display: flex;
+        align-items: stretch;
+        gap: 0.5rem;
+        max-width: 760px;
+        margin: 1.75rem auto 0;
+        text-align: left;
+        flex-wrap: wrap;
+      }
+
+      .flow-box {
+        flex: 1 1 160px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.875rem 1rem;
+      }
+
+      .flow-title {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        margin-bottom: 0.25rem;
+      }
+
+      .flow-box p {
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+        line-height: 1.5;
+      }
+
+      .flow-arrow {
+        align-self: center;
+        color: var(--text-tertiary);
+        font-size: 1rem;
+        flex-shrink: 0;
+      }
+
+      code,
+      .mono {
+        font-family: "JetBrains Mono", "SF Mono", Menlo, Monaco, monospace;
+        font-size: 0.8125em;
+      }
+
+      .card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .card h2 {
+        font-size: 1rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin-bottom: 0.25rem;
+      }
+
+      .card-desc {
+        font-size: 0.875rem;
+        color: var(--text-secondary);
+        margin-bottom: 1rem;
+        line-height: 1.6;
+      }
+
+      .settings-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 0.75rem;
+        align-items: end;
+      }
+
+      .status-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.5rem;
+        align-items: center;
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+      }
+
+      .status-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--text-tertiary);
+        flex-shrink: 0;
+      }
+
+      .status-dot.ok {
+        background: var(--green);
+      }
+
+      .status-dot.down {
+        background: var(--red);
+      }
+
+      .status-dot.checking {
+        background: var(--amber);
+      }
+
+      .hsm-badge {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        border: 1px solid var(--border);
+        border-radius: 9999px;
+        padding: 0.125rem 0.5rem;
+        color: var(--text-secondary);
+      }
+
+      .hsm-badge.mock {
+        color: var(--amber);
+        border-color: var(--amber);
+      }
+
+      .hsm-badge.real {
+        color: var(--green);
+        border-color: var(--green);
+      }
+
+      .status-time {
+        margin-left: auto;
+        color: var(--text-tertiary);
+        font-size: 0.75rem;
+      }
+
+      .field {
+        margin-bottom: 1rem;
+      }
+
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+
+      label {
+        display: block;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        margin-bottom: 0.375rem;
+      }
+
+      .required {
+        color: var(--red);
+      }
+
+      .hint {
+        font-size: 0.75rem;
+        color: var(--text-tertiary);
+        margin-top: 0.25rem;
+      }
+
+      .optional-tag {
+        font-size: 0.6875rem;
+        color: var(--text-tertiary);
+        font-weight: 400;
+      }
+
+      input[type="text"],
+      input[type="email"],
+      input[type="tel"],
+      input[type="date"],
+      input[type="url"],
+      select,
+      textarea {
+        width: 100%;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 0.875rem;
+        padding: 0.625rem 0.75rem;
+        transition: border-color 0.15s ease;
+      }
+
+      input:hover,
+      select:hover,
+      textarea:hover {
+        border-color: var(--text-tertiary);
+      }
+
+      input[aria-invalid="true"] {
+        border-color: var(--red);
+      }
+
+      textarea {
+        resize: vertical;
+        min-height: 2.5rem;
+      }
+
+      .inline-form {
+        display: flex;
+        gap: 0.75rem;
+        align-items: end;
+        flex-wrap: wrap;
+      }
+
+      .inline-form .field {
+        flex: 1 1 260px;
+        margin-bottom: 0;
+      }
+
+      .actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 0.5rem;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 0.25rem;
+        border-bottom: 1px solid var(--border);
+        overflow-x: auto;
+        margin-bottom: 1.5rem;
+      }
+
+      .tab-btn {
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: var(--text-secondary);
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 500;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        white-space: nowrap;
+        margin-bottom: -1px;
+        transition: all 0.15s ease;
+      }
+
+      .tab-btn:hover {
+        color: var(--text-primary);
+      }
+
+      .tab-btn[aria-selected="true"] {
+        color: var(--text-primary);
+        border-bottom-color: var(--text-primary);
+      }
+
+      .tab-panel {
+        display: none;
+      }
+
+      .tab-panel.active {
+        display: block;
+      }
+
+      .alert {
+        display: none;
+        border-radius: var(--radius);
+        padding: 0.875rem 1rem;
+        font-size: 0.875rem;
+        line-height: 1.55;
+        margin-bottom: 1rem;
+        border: 1px solid;
+      }
+
+      .alert.visible {
+        display: block;
+      }
+
+      .alert-error {
+        background: var(--red-dim);
+        border-color: var(--red);
+        color: var(--text-primary);
+      }
+
+      .alert-success {
+        background: var(--green-dim);
+        border-color: var(--green);
+        color: var(--text-primary);
+      }
+
+      .alert code {
+        word-break: break-all;
+      }
+
+      .result {
+        display: none;
+        margin-top: 1.25rem;
+        border-top: 1px solid var(--border);
+        padding-top: 1.25rem;
+      }
+
+      .result.visible {
+        display: block;
+      }
+
+      .result h3 {
+        font-size: 0.875rem;
+        font-weight: 600;
+        margin-bottom: 0.75rem;
+      }
+
+      .kv {
+        display: grid;
+        grid-template-columns: 180px 1fr auto;
+        gap: 0.5rem 1rem;
+        align-items: center;
+        font-size: 0.875rem;
+      }
+
+      .kv dt {
+        color: var(--text-secondary);
+        font-size: 0.8125rem;
+      }
+
+      .kv dd {
+        font-family: "JetBrains Mono", "SF Mono", Menlo, Monaco, monospace;
+        font-size: 0.8125rem;
+        word-break: break-all;
+      }
+
+      .kv dd.plain {
+        font-family: inherit;
+        font-size: 0.875rem;
+      }
+
+      .kv-row {
+        display: contents;
+      }
+
+      .highlight-box {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1rem;
+        margin-bottom: 1rem;
+      }
+
+      .highlight-box .label {
+        font-size: 0.6875rem;
+        font-weight: 500;
+        color: var(--text-tertiary);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 0.25rem;
+      }
+
+      .highlight-box .value {
+        font-family: "JetBrains Mono", "SF Mono", Menlo, Monaco, monospace;
+        font-size: 0.9375rem;
+        word-break: break-all;
+      }
+
+      .masked-value {
+        color: var(--code-string);
+        font-weight: 600;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.8125rem;
+      }
+
+      th,
+      td {
+        padding: 0.625rem 0.875rem;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      th {
+        color: var(--text-secondary);
+        font-weight: 600;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        background: var(--bg-secondary);
+        white-space: nowrap;
+      }
+
+      tbody tr {
+        transition: background 0.15s ease;
+      }
+
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+
+      tbody tr[data-user-row] {
+        cursor: pointer;
+      }
+
+      tbody tr[data-user-row]:hover {
+        background: var(--bg-tertiary);
+      }
+
+      td.mono {
+        font-size: 0.75rem;
+      }
+
+      .empty-state {
+        text-align: center;
+        color: var(--text-secondary);
+        font-size: 0.875rem;
+        padding: 2rem 1rem;
+      }
+
+      .count-badge {
+        display: inline-flex;
+        align-items: center;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border);
+        border-radius: 9999px;
+        padding: 0.125rem 0.625rem;
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+        margin-left: 0.5rem;
+      }
+
+      details.raw-json {
+        margin-top: 1rem;
+      }
+
+      details.raw-json summary {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        cursor: pointer;
+        padding: 0.25rem 0;
+      }
+
+      details.raw-json summary:hover {
+        color: var(--text-primary);
+      }
+
+      .code-block {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1rem;
+        overflow-x: auto;
+        margin-top: 0.5rem;
+      }
+
+      .code-block pre {
+        margin: 0;
+        font-family: "JetBrains Mono", "SF Mono", Menlo, Monaco, monospace;
+        font-size: 0.8125rem;
+        line-height: 1.6;
+        color: var(--code-text);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .help-box {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1rem 1.25rem;
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+        line-height: 1.7;
+        margin-bottom: 1.25rem;
+      }
+
+      .help-box code {
+        color: var(--text-primary);
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 0.0625rem 0.375rem;
+      }
+
+      footer {
+        padding: 2rem 0;
+        border-top: 1px solid var(--border);
+        text-align: center;
+      }
+
+      .footer-links {
+        display: flex;
+        justify-content: center;
+        gap: 1.5rem;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .footer-links a {
+        color: var(--text-secondary);
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+
+      .footer-links a:hover {
+        color: var(--text-primary);
+      }
+
+      .footer-bottom {
+        font-size: 0.75rem;
+        color: var(--text-tertiary);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+        html {
+          scroll-behavior: auto;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .container {
+          padding: 0 1rem;
+        }
+        .card {
+          padding: 1rem;
+        }
+        .settings-grid {
+          grid-template-columns: 1fr;
+        }
+        .field-row {
+          grid-template-columns: 1fr;
+        }
+        .kv {
+          grid-template-columns: 1fr auto;
+        }
+        .kv dt {
+          grid-column: 1 / -1;
+          margin-top: 0.5rem;
+        }
+        .flow-arrow {
+          transform: rotate(90deg);
+          margin: 0 auto;
+        }
+        nav a:not(.btn) {
+          display: none;
+        }
+        .status-time {
+          margin-left: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <header>
+      <div class="container header-content">
+        <a href="index.html" class="logo" aria-label="Aadhaar Secure Vault home">
+          <span class="logo-text">Aadhaar Secure Vault</span>
+          <span class="logo-sub">Visual Demo</span>
+        </a>
+        <nav aria-label="Demo">
+          <a href="index.html">Marketing page</a>
+          <a href="#settings">Settings</a>
+          <button type="button" class="btn btn-primary btn-nav" id="header-recheck">
+            Recheck services
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <div class="container">
+        <div class="hero">
+          <div class="badge">
+            <span class="badge-dot" aria-hidden="true"></span>
+            Interactive demo — no build step
+          </div>
+          <h1>See tokenization,<br />not plaintext storage</h1>
+          <p class="hero-subtitle">
+            Register a user and watch the business API store only a
+            <code>reference_key</code>. The encrypted Aadhaar lives in the vault,
+            behind the HSM — retrieve it, list users without it, then mask or
+            delete it directly from the vault.
+          </p>
+
+          <div class="flow" aria-label="Architecture flow">
+            <div class="flow-box">
+              <div class="flow-title">This page (browser)</div>
+              <p>Calls both APIs directly. Holds no data itself.</p>
+            </div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box">
+              <div class="flow-title">business-api :8000</div>
+              <p>SQLite stores only <code>user_id</code> + <code>reference_key</code>. Never plaintext Aadhaar.</p>
+            </div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box">
+              <div class="flow-title">vault-api :8001</div>
+              <p>Mock HSM encrypts the payload; masked view + soft delete live here.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="help-box">
+          <strong style="color: var(--text-primary)">Before you start:</strong>
+          run <code>docker compose up -d</code> in the project root. If this page
+          was opened via <code>file://</code> and fetches are blocked by your
+          browser, serve it instead with
+          <code>python -m http.server 8080</code> and open
+          <code>http://localhost:8080/demo.html</code>.
+        </div>
+
+        <!-- Settings + status -->
+        <section class="card" id="settings" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">Connection settings</h2>
+          <p class="card-desc">
+            Base URLs for the two services. Defaults assume
+            <code>docker compose</code> on your machine — change them if the APIs
+            run elsewhere. Saved in your browser (<code>localStorage</code>).
+          </p>
+          <form id="settings-form">
+            <div class="settings-grid">
+              <div class="field" style="margin-bottom: 0">
+                <label for="business-url">business-api base URL</label>
+                <input
+                  type="url"
+                  id="business-url"
+                  value="http://localhost:8000"
+                  spellcheck="false"
+                  autocomplete="off"
+                />
+                <p class="hint"><code>/register</code>, <code>/user/{id}</code>, <code>/users</code></p>
+              </div>
+              <div class="field" style="margin-bottom: 0">
+                <label for="vault-url">vault-api base URL</label>
+                <input
+                  type="url"
+                  id="vault-url"
+                  value="http://localhost:8001"
+                  spellcheck="false"
+                  autocomplete="off"
+                />
+                <p class="hint"><code>/masked/{ref}</code>, <code>/delete/{ref}</code>, <code>/health</code></p>
+              </div>
+              <div class="actions" style="margin-top: 0">
+                <button type="submit" class="btn btn-primary">Apply &amp; recheck</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="status-row" aria-live="polite">
+            <span class="status-item">
+              <span class="status-dot checking" id="biz-dot" aria-hidden="true"></span>
+              business-api
+              <strong id="biz-status" style="color: var(--text-primary)">checking…</strong>
+            </span>
+            <span class="status-item">
+              <span class="status-dot checking" id="vault-dot" aria-hidden="true"></span>
+              vault-api
+              <strong id="vault-status" style="color: var(--text-primary)">checking…</strong>
+            </span>
+            <span class="status-item">
+              HSM mode
+              <span class="hsm-badge" id="hsm-mode">unknown</span>
+            </span>
+            <span class="status-time" id="status-time"></span>
+          </div>
+        </section>
+
+        <!-- Tabs -->
+        <div class="tabs" role="tablist" aria-label="Demo steps">
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-register"
+            aria-controls="panel-register"
+            aria-selected="true"
+          >
+            1 · Register
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-retrieve"
+            aria-controls="panel-retrieve"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            2 · Retrieve
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-users"
+            aria-controls="panel-users"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            3 · Users list
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-vault"
+            aria-controls="panel-vault"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            4 · Vault actions
+          </button>
+        </div>
+
+        <!-- Tab 1: Register -->
+        <section
+          class="tab-panel active"
+          id="panel-register"
+          role="tabpanel"
+          aria-labelledby="tab-register"
+        >
+          <div class="card">
+            <h2>Register a user</h2>
+            <p class="card-desc">
+              Sends the Aadhaar payload to business-api, which forwards it to
+              vault-api for encryption. Business-api stores
+              <strong>only</strong> the returned <code>reference_key</code> — the
+              response below proves plaintext never comes back.
+            </p>
+
+            <div class="alert alert-error" id="register-alert" role="alert" aria-live="assertive"></div>
+
+            <form id="register-form" novalidate>
+              <div class="field">
+                <label for="reg-aadhaar">Aadhaar number <span class="required" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="reg-aadhaar"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="1234 5678 9012"
+                  aria-describedby="reg-aadhaar-hint"
+                  required
+                />
+                <p class="hint" id="reg-aadhaar-hint">Exactly 12 digits. Spaces are ignored. Demo only — do not enter a real Aadhaar number.</p>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="reg-name">Name <span class="optional-tag">(optional)</span></label>
+                  <input type="text" id="reg-name" autocomplete="name" placeholder="Jane Example" />
+                </div>
+                <div class="field">
+                  <label for="reg-email">Email <span class="optional-tag">(optional)</span></label>
+                  <input type="email" id="reg-email" autocomplete="email" placeholder="jane@example.com" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="reg-phone">Phone <span class="optional-tag">(optional)</span></label>
+                  <input type="tel" id="reg-phone" autocomplete="tel" placeholder="9876543210" />
+                </div>
+                <div class="field">
+                  <label for="reg-dob">Date of birth <span class="optional-tag">(optional)</span></label>
+                  <input type="date" id="reg-dob" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="reg-gender">Gender <span class="optional-tag">(optional)</span></label>
+                  <select id="reg-gender">
+                    <option value="">— not specified —</option>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="reg-address">Address <span class="optional-tag">(optional)</span></label>
+                  <input type="text" id="reg-address" autocomplete="street-address" placeholder="221B Example Street" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="reg-biometric">Biometric data <span class="optional-tag">(optional)</span></label>
+                <input
+                  type="text"
+                  id="reg-biometric"
+                  autocomplete="off"
+                  placeholder="Leave empty for the demo"
+                />
+                <p class="hint">Encrypted by the vault like every other field. Leave empty unless you want to show the round-trip.</p>
+              </div>
+
+              <div class="actions">
+                <button type="submit" class="btn btn-accent" id="register-submit">Register user</button>
+                <button type="button" class="btn btn-secondary" id="fill-test-data">Fill test data</button>
+              </div>
+            </form>
+
+            <div class="result" id="register-result" aria-live="polite">
+              <h3>Registered — note what is (and isn’t) in this response</h3>
+              <div class="highlight-box">
+                <div class="label">user_id — use this in tab 2</div>
+                <div style="display: flex; gap: 0.5rem; align-items: flex-start">
+                  <div class="value" id="res-user-id" style="flex: 1">—</div>
+                  <button type="button" class="btn btn-secondary btn-copy" data-copy-target="res-user-id">Copy</button>
+                </div>
+              </div>
+              <div class="highlight-box">
+                <div class="label">reference_key — use this in tab 4</div>
+                <div style="display: flex; gap: 0.5rem; align-items: flex-start">
+                  <div class="value" id="res-reference-key" style="flex: 1">—</div>
+                  <button type="button" class="btn btn-secondary btn-copy" data-copy-target="res-reference-key">Copy</button>
+                </div>
+              </div>
+              <div class="highlight-box">
+                <div class="label">masked_aadhaar — last 4 digits only</div>
+                <div class="value masked-value" id="res-masked-aadhaar">—</div>
+              </div>
+              <p class="hint" id="res-created-at"></p>
+              <details class="raw-json">
+                <summary>Raw JSON response</summary>
+                <div class="code-block"><pre id="register-raw-json"></pre></div>
+              </details>
+              <div class="actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="goto-retrieve">Open in Retrieve →</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="goto-vault">Open in Vault actions →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Retrieve -->
+        <section
+          class="tab-panel"
+          id="panel-retrieve"
+          role="tabpanel"
+          aria-labelledby="tab-retrieve"
+          hidden
+        >
+          <div class="card">
+            <h2>Retrieve (detokenize)</h2>
+            <p class="card-desc">
+              Looks up the <code>reference_key</code> in business-api’s SQLite
+              store, then asks vault-api to decrypt. Matching the original
+              payload here proves the encrypt → store-token → decrypt round-trip.
+            </p>
+
+            <div class="alert alert-error" id="retrieve-alert" role="alert" aria-live="assertive"></div>
+
+            <form id="retrieve-form" class="inline-form">
+              <div class="field">
+                <label for="retrieve-user-id">user_id <span class="required" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="retrieve-user-id"
+                  autocomplete="off"
+                  placeholder="user-…"
+                  spellcheck="false"
+                />
+                <p class="hint">Auto-filled after registering. Your last used id is remembered in this browser.</p>
+              </div>
+              <button type="submit" class="btn btn-primary" id="retrieve-submit">Get user</button>
+            </form>
+
+            <div class="result" id="retrieve-result" aria-live="polite">
+              <h3>Decrypted Aadhaar data (from vault-api)</h3>
+              <div id="retrieve-kv-wrap"></div>
+              <details class="raw-json">
+                <summary>Raw JSON response</summary>
+                <div class="code-block"><pre id="retrieve-raw-json"></pre></div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Users list -->
+        <section
+          class="tab-panel"
+          id="panel-users"
+          role="tabpanel"
+          aria-labelledby="tab-users"
+          hidden
+        >
+          <div class="card">
+            <h2>Users list <span class="count-badge" id="users-count" hidden></span></h2>
+            <p class="card-desc">
+              Exactly what business-api stores: <code>user_id</code>,
+              <code>reference_key</code>, name, created_at. Notice there is
+              <strong>no plaintext Aadhaar column</strong> — that is the point of
+              the architecture. Click a row to fill tabs 2 and 4.
+            </p>
+
+            <div class="alert alert-error" id="users-alert" role="alert" aria-live="assertive"></div>
+
+            <div class="actions" style="margin-top: 0; margin-bottom: 1rem">
+              <button type="button" class="btn btn-primary" id="refresh-users">Refresh list</button>
+            </div>
+
+            <div id="users-table-wrap">
+              <div class="empty-state" id="users-empty">Press “Refresh list” to load users.</div>
+              <div class="table-wrap" id="users-table-container" hidden>
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">user_id</th>
+                      <th scope="col">reference_key</th>
+                      <th scope="col">name</th>
+                      <th scope="col">created_at</th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Vault actions -->
+        <section
+          class="tab-panel"
+          id="panel-vault"
+          role="tabpanel"
+          aria-labelledby="tab-vault"
+          hidden
+        >
+          <div class="card">
+            <h2>Vault actions (vault-api directly)</h2>
+            <p class="card-desc">
+              Talks straight to vault-api at the configured vault base URL —
+              business-api is not involved. Masking is safe to show/log; delete
+              is a soft delete, after which the reference returns 404 everywhere.
+            </p>
+
+            <div class="alert alert-error" id="vault-alert" role="alert" aria-live="assertive"></div>
+            <div class="alert alert-success" id="vault-success" aria-live="polite"></div>
+
+            <form id="vault-form" class="inline-form">
+              <div class="field">
+                <label for="vault-ref">reference_key <span class="required" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="vault-ref"
+                  autocomplete="off"
+                  placeholder="ref-…"
+                  spellcheck="false"
+                />
+                <p class="hint">Auto-filled after registering. Your last used key is remembered in this browser.</p>
+              </div>
+            </form>
+
+            <div class="actions" style="margin-top: 1rem">
+              <button type="button" class="btn btn-primary" id="vault-masked-btn">Get masked data</button>
+              <button type="button" class="btn btn-danger" id="vault-delete-btn">Delete (soft)</button>
+            </div>
+
+            <div class="result" id="vault-result" aria-live="polite">
+              <h3>Masked data</h3>
+              <div id="vault-kv-wrap"></div>
+              <details class="raw-json">
+                <summary>Raw JSON response</summary>
+                <div class="code-block"><pre id="vault-raw-json"></pre></div>
+              </details>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <div class="container">
+        <div class="footer-links">
+          <a href="index.html">Marketing page</a>
+          <a href="https://github.com/rahulraikwar00/aadhaar-hsm-poc">GitHub</a>
+          <a href="#settings">Connection settings</a>
+        </div>
+        <p class="footer-bottom">MIT License · Hackathon POC — do not enter real Aadhaar numbers</p>
+      </div>
+    </footer>
+
+    <script>
+      "use strict";
+
+      var LS = {
+        businessUrl: "demo_business_url",
+        vaultUrl: "demo_vault_url",
+        userId: "demo_last_user_id",
+        referenceKey: "demo_last_reference_key",
+      };
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function trimBase(url) {
+        return String(url || "").trim().replace(/\/+$/, "");
+      }
+
+      function getBusinessBase() {
+        return trimBase($("business-url").value) || "http://localhost:8000";
+      }
+
+      function getVaultBase() {
+        return trimBase($("vault-url").value) || "http://localhost:8001";
+      }
+
+      function saveLocal(key, value) {
+        try {
+          if (value) localStorage.setItem(key, value);
+          else localStorage.removeItem(key);
+        } catch (e) {
+          /* private mode — ignore */
+        }
+      }
+
+      function loadLocal(key) {
+        try {
+          return localStorage.getItem(key) || "";
+        } catch (e) {
+          return "";
+        }
+      }
+
+      /* ---------- API helpers ---------- */
+
+      function ApiError(message, kind, status) {
+        this.message = message;
+        this.kind = kind || "http";
+        this.status = status || 0;
+      }
+      ApiError.prototype = Object.create(Error.prototype);
+
+      function networkMessage(serviceLabel, base, err) {
+        var detail = err && err.name === "AbortError" ? "Request timed out. " : "";
+        return (
+          detail +
+          serviceLabel +
+          " not reachable at " +
+          base +
+          ". Is it running? Start the stack with “docker compose up -d”, then press “Recheck services”. " +
+          "If the APIs run elsewhere, fix the base URLs in Connection settings above. " +
+          "Opened via file:// and still failing? Serve this page with “python -m http.server 8080” instead."
+        );
+      }
+
+      async function apiFetch(base, path, options, serviceLabel) {
+        var opts = options || {};
+        var timeoutMs = opts.timeoutMs || 10000;
+        var controller = new AbortController();
+        var timer = setTimeout(function () {
+          controller.abort();
+        }, timeoutMs);
+
+        var url = trimBase(base) + path;
+        var response;
+        try {
+          response = await fetch(url, {
+            method: opts.method || "GET",
+            headers: opts.body ? { "Content-Type": "application/json" } : undefined,
+            body: opts.body ? JSON.stringify(opts.body) : undefined,
+            signal: controller.signal,
+          });
+        } catch (err) {
+          clearTimeout(timer);
+          throw new ApiError(networkMessage(serviceLabel || "Service", base, err), "network", 0);
+        }
+        clearTimeout(timer);
+
+        var data = null;
+        var text = "";
+        try {
+          text = await response.text();
+          data = text ? JSON.parse(text) : null;
+        } catch (e) {
+          data = null;
+        }
+
+        if (!response.ok) {
+          var detail =
+            (data && (data.detail || data.message)) || text || response.statusText;
+          if (typeof detail !== "string") detail = JSON.stringify(detail);
+          throw new ApiError(
+            "Request failed (" + response.status + "): " + detail,
+            "http",
+            response.status
+          );
+        }
+        return data;
+      }
+
+      function setBusy(button, busy, busyLabel) {
+        if (!button) return;
+        if (busy) {
+          button.dataset.label = button.textContent;
+          button.disabled = true;
+          button.textContent = busyLabel || "Working…";
+        } else {
+          button.disabled = false;
+          if (button.dataset.label) button.textContent = button.dataset.label;
+        }
+      }
+
+      /* ---------- Alerts ---------- */
+
+      function showAlert(id, message) {
+        var el = $(id);
+        el.textContent = "";
+        el.appendChild(document.createTextNode(message));
+        el.classList.add("visible");
+      }
+
+      function hideAlert(id) {
+        var el = $(id);
+        el.classList.remove("visible");
+        el.textContent = "";
+      }
+
+      function showSuccess(id, message) {
+        var el = $(id);
+        el.textContent = "";
+        el.appendChild(document.createTextNode(message));
+        el.classList.add("visible");
+      }
+
+      function hideSuccess(id) {
+        $(id).classList.remove("visible");
+      }
+
+      /* ---------- Clipboard (with file:// fallback) ---------- */
+
+      async function copyText(text, button) {
+        var ok = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          }
+        } catch (e) {
+          ok = false;
+        }
+        if (!ok) {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+          } catch (e) {
+            ok = false;
+          }
+        }
+        if (button) {
+          var original = button.textContent;
+          button.textContent = ok ? "Copied" : "Copy failed";
+          setTimeout(function () {
+            button.textContent = original;
+          }, 1500);
+        }
+        return ok;
+      }
+
+      document.querySelectorAll("[data-copy-target]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var target = $(btn.getAttribute("data-copy-target"));
+          if (target) copyText(target.textContent, btn);
+        });
+      });
+
+      /* ---------- Result rendering (textContent only — values are user input) ---------- */
+
+      function renderKv(containerId, entries) {
+        var wrap = $(containerId);
+        wrap.textContent = "";
+        var dl = document.createElement("dl");
+        dl.className = "kv";
+        entries.forEach(function (entry) {
+          var row = document.createElement("div");
+          row.className = "kv-row";
+          var dt = document.createElement("dt");
+          dt.textContent = entry.label;
+          var dd = document.createElement("dd");
+          if (entry.plain) dd.className = "plain";
+          if (entry.masked) dd.classList.add("masked-value");
+          dd.textContent =
+            entry.value === null || entry.value === undefined || entry.value === ""
+              ? "—"
+              : String(entry.value);
+          var copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "btn btn-secondary btn-copy";
+          copyBtn.textContent = "Copy";
+          copyBtn.setAttribute("aria-label", "Copy " + entry.label);
+          copyBtn.addEventListener("click", function () {
+            copyText(dd.textContent, copyBtn);
+          });
+          row.appendChild(dt);
+          row.appendChild(dd);
+          row.appendChild(copyBtn);
+          dl.appendChild(row);
+        });
+        wrap.appendChild(dl);
+      }
+
+      function prettyTime(iso) {
+        if (!iso) return "";
+        return String(iso).replace("T", " ");
+      }
+
+      /* ---------- Health / status bar ---------- */
+
+      function setDot(dotId, statusId, state, label) {
+        var dot = $(dotId);
+        dot.className = "status-dot " + (state || "checking");
+        $(statusId).textContent = label;
+      }
+
+      async function checkOne(base, path, serviceLabel) {
+        try {
+          var data = await apiFetch(base, path, { timeoutMs: 8000 }, serviceLabel);
+          return { ok: true, data: data };
+        } catch (err) {
+          return { ok: false, error: err };
+        }
+      }
+
+      async function checkHealth() {
+        setDot("biz-dot", "biz-status", "checking", "checking…");
+        setDot("vault-dot", "vault-status", "checking", "checking…");
+        var hsm = $("hsm-mode");
+        hsm.className = "hsm-badge";
+        hsm.textContent = "unknown";
+
+        var bizBase = getBusinessBase();
+        var vaultBase = getVaultBase();
+
+        var results = await Promise.all([
+          checkOne(bizBase, "/health", "business-api"),
+          checkOne(vaultBase, "/health", "vault-api"),
+        ]);
+        var biz = results[0];
+        var vault = results[1];
+
+        setDot(
+          "biz-dot",
+          "biz-status",
+          biz.ok ? "ok" : "down",
+          biz.ok ? "healthy" : "unreachable"
+        );
+        setDot(
+          "vault-dot",
+          "vault-status",
+          vault.ok ? "ok" : "down",
+          vault.ok ? "healthy" : "unreachable"
+        );
+
+        if (vault.ok && vault.data && vault.data.hsm_mode) {
+          var mode = String(vault.data.hsm_mode).toLowerCase();
+          hsm.textContent = mode === "mock" ? "mock HSM" : mode + " HSM";
+          hsm.classList.add(mode === "mock" ? "mock" : "real");
+        }
+
+        $("status-time").textContent =
+          "Checked " + new Date().toLocaleTimeString() + " · " + bizBase + " / " + vaultBase;
+        return { biz: biz, vault: vault };
+      }
+
+      /* ---------- Settings ---------- */
+
+      function initSettings() {
+        var savedBiz = loadLocal(LS.businessUrl);
+        var savedVault = loadLocal(LS.vaultUrl);
+        if (savedBiz) $("business-url").value = savedBiz;
+        if (savedVault) $("vault-url").value = savedVault;
+
+        $("settings-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          applySettings();
+        });
+        $("business-url").addEventListener("change", applySettings);
+        $("vault-url").addEventListener("change", applySettings);
+        $("header-recheck").addEventListener("click", checkHealth);
+      }
+
+      function applySettings() {
+        var biz = trimBase($("business-url").value);
+        var vault = trimBase($("vault-url").value);
+        if (biz) {
+          $("business-url").value = biz;
+          saveLocal(LS.businessUrl, biz);
+        }
+        if (vault) {
+          $("vault-url").value = vault;
+          saveLocal(LS.vaultUrl, vault);
+        }
+        checkHealth();
+      }
+
+      /* ---------- Tabs ---------- */
+
+      var tabIds = ["register", "retrieve", "users", "vault"];
+      var usersLoadedOnce = false;
+
+      function activateTab(name, focusTab) {
+        tabIds.forEach(function (id) {
+          var selected = id === name;
+          var btn = $("tab-" + id);
+          var panel = $("panel-" + id);
+          btn.setAttribute("aria-selected", selected ? "true" : "false");
+          btn.tabIndex = selected ? 0 : -1;
+          panel.classList.toggle("active", selected);
+          panel.hidden = !selected;
+        });
+        if (focusTab) $("tab-" + name).focus();
+        if (name === "users" && !usersLoadedOnce) {
+          usersLoadedOnce = true;
+          loadUsers();
+        }
+      }
+
+      function initTabs() {
+        tabIds.forEach(function (id, index) {
+          var btn = $("tab-" + id);
+          btn.addEventListener("click", function () {
+            activateTab(id, false);
+          });
+          btn.addEventListener("keydown", function (e) {
+            var next = null;
+            if (e.key === "ArrowRight") next = tabIds[(index + 1) % tabIds.length];
+            else if (e.key === "ArrowLeft")
+              next = tabIds[(index - 1 + tabIds.length) % tabIds.length];
+            else if (e.key === "Home") next = tabIds[0];
+            else if (e.key === "End") next = tabIds[tabIds.length - 1];
+            if (next) {
+              e.preventDefault();
+              activateTab(next, true);
+            }
+          });
+        });
+      }
+
+      /* ---------- Cross-tab state ---------- */
+
+      function rememberIds(userId, referenceKey) {
+        if (userId) {
+          $("retrieve-user-id").value = userId;
+          saveLocal(LS.userId, userId);
+        }
+        if (referenceKey) {
+          $("vault-ref").value = referenceKey;
+          saveLocal(LS.referenceKey, referenceKey);
+        }
+      }
+
+      function initRememberedIds() {
+        var userId = loadLocal(LS.userId);
+        var referenceKey = loadLocal(LS.referenceKey);
+        if (userId) $("retrieve-user-id").value = userId;
+        if (referenceKey) $("vault-ref").value = referenceKey;
+      }
+
+      /* ---------- Tab 1: Register ---------- */
+
+      function optionalValue(id) {
+        var v = $(id).value.trim();
+        return v === "" ? null : v;
+      }
+
+      function validateRegister() {
+        var aadhaarRaw = $("reg-aadhaar").value;
+        var aadhaar = aadhaarRaw.replace(/[\s-]/g, "");
+        var email = $("reg-email").value.trim();
+
+        $("reg-aadhaar").removeAttribute("aria-invalid");
+        $("reg-email").removeAttribute("aria-invalid");
+
+        if (!/^\d{12}$/.test(aadhaar)) {
+          $("reg-aadhaar").setAttribute("aria-invalid", "true");
+          return {
+            error:
+              "Aadhaar number must be exactly 12 digits (you entered “" +
+              aadhaarRaw +
+              "”). Spaces and hyphens are ignored — check the number and try again.",
+          };
+        }
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          $("reg-email").setAttribute("aria-invalid", "true");
+          return { error: "Email looks invalid: “" + email + "”. Fix it or leave it empty." };
+        }
+        return { aadhaar: aadhaar };
+      }
+
+      function initRegister() {
+        $("fill-test-data").addEventListener("click", function () {
+          $("reg-aadhaar").value = "1234 5678 9012";
+          $("reg-name").value = "Jane Example";
+          $("reg-email").value = "jane@example.com";
+          $("reg-phone").value = "9876543210";
+          $("reg-dob").value = "1990-01-15";
+          $("reg-gender").value = "Female";
+          $("reg-address").value = "221B Example Street, Bengaluru";
+          hideAlert("register-alert");
+          $("reg-aadhaar").focus();
+        });
+
+        $("register-form").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          hideAlert("register-alert");
+
+          var validation = validateRegister();
+          if (validation.error) {
+            showAlert("register-alert", validation.error);
+            return;
+          }
+
+          var payload = {
+            aadhaar_number: validation.aadhaar,
+            name: optionalValue("reg-name"),
+            email: optionalValue("reg-email"),
+            phone: optionalValue("reg-phone"),
+            date_of_birth: optionalValue("reg-dob"),
+            gender: optionalValue("reg-gender"),
+            address: optionalValue("reg-address"),
+            biometric_data: optionalValue("reg-biometric"),
+          };
+
+          var button = $("register-submit");
+          setBusy(button, true, "Registering…");
+          try {
+            var data = await apiFetch(
+              getBusinessBase(),
+              "/register",
+              { method: "POST", body: payload },
+              "business-api"
+            );
+
+            $("res-user-id").textContent = data.user_id || "—";
+            $("res-reference-key").textContent = data.reference_key || "—";
+            $("res-masked-aadhaar").textContent = data.masked_aadhaar || "—";
+            $("res-created-at").textContent = data.created_at
+              ? "created_at: " + prettyTime(data.created_at)
+              : "";
+            $("register-raw-json").textContent = JSON.stringify(data, null, 2);
+            $("register-result").classList.add("visible");
+
+            rememberIds(data.user_id, data.reference_key);
+            checkHealth();
+          } catch (err) {
+            if (err instanceof ApiError && err.kind === "http" && err.status === 422) {
+              showAlert(
+                "register-alert",
+                "business-api rejected the payload (422). " + err.message
+              );
+            } else {
+              showAlert("register-alert", err.message || String(err));
+            }
+            $("register-result").classList.remove("visible");
+          } finally {
+            setBusy(button, false);
+          }
+        });
+
+        $("goto-retrieve").addEventListener("click", function () {
+          activateTab("retrieve", true);
+          $("retrieve-user-id").focus();
+        });
+        $("goto-vault").addEventListener("click", function () {
+          activateTab("vault", true);
+          $("vault-ref").focus();
+        });
+      }
+
+      /* ---------- Tab 2: Retrieve ---------- */
+
+      function initRetrieve() {
+        $("retrieve-form").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          hideAlert("retrieve-alert");
+          $("retrieve-result").classList.remove("visible");
+
+          var userId = $("retrieve-user-id").value.trim();
+          if (!userId) {
+            showAlert("retrieve-alert", "Enter a user_id first — register a user in tab 1 to get one.");
+            $("retrieve-user-id").focus();
+            return;
+          }
+          saveLocal(LS.userId, userId);
+
+          var button = $("retrieve-submit");
+          setBusy(button, true, "Retrieving…");
+          try {
+            var data = await apiFetch(
+              getBusinessBase(),
+              "/user/" + encodeURIComponent(userId),
+              {},
+              "business-api"
+            );
+
+            rememberIds(data.user_id || userId, data.reference_key);
+            renderKv("retrieve-kv-wrap", [
+              { label: "user_id", value: data.user_id },
+              { label: "reference_key", value: data.reference_key },
+              { label: "aadhaar_number (decrypted)", value: data.aadhaar_number },
+              { label: "name", value: data.name, plain: true },
+              { label: "date_of_birth", value: data.date_of_birth },
+              { label: "gender", value: data.gender, plain: true },
+              { label: "address", value: data.address, plain: true },
+              { label: "phone", value: data.phone },
+              { label: "email", value: data.email },
+              { label: "biometric_data", value: data.biometric_data },
+              { label: "created_at", value: data.created_at },
+            ]);
+            $("retrieve-raw-json").textContent = JSON.stringify(data, null, 2);
+            $("retrieve-result").classList.add("visible");
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 404) {
+              showAlert(
+                "retrieve-alert",
+                "User not found: “" +
+                  userId +
+                  "” — or its vault data was deleted. Check the id (tab 3 lists valid ones) and try again. (" +
+                  err.message +
+                  ")"
+              );
+            } else {
+              showAlert("retrieve-alert", err.message || String(err));
+            }
+          } finally {
+            setBusy(button, false);
+          }
+        });
+      }
+
+      /* ---------- Tab 3: Users ---------- */
+
+      async function loadUsers() {
+        hideAlert("users-alert");
+        var button = $("refresh-users");
+        setBusy(button, true, "Loading…");
+        try {
+          var data = await apiFetch(getBusinessBase(), "/users", {}, "business-api");
+          var users = (data && data.users) || [];
+
+          var tbody = $("users-tbody");
+          tbody.textContent = "";
+
+          var countBadge = $("users-count");
+          countBadge.hidden = false;
+          countBadge.textContent = users.length + (users.length === 1 ? " user" : " users");
+
+          if (users.length === 0) {
+            $("users-empty").textContent =
+              "No users yet. Register one in tab 1, then refresh this list.";
+            $("users-empty").hidden = false;
+            $("users-table-container").hidden = true;
+            return;
+          }
+
+          $("users-empty").hidden = true;
+          $("users-table-container").hidden = false;
+
+          users.forEach(function (user) {
+            var tr = document.createElement("tr");
+            tr.setAttribute("data-user-row", "");
+            tr.title = "Click to fill Retrieve and Vault tabs";
+
+            var cells = [
+              { value: user.user_id, mono: true },
+              { value: user.reference_key, mono: true },
+              { value: user.name || "—", mono: false },
+              { value: prettyTime(user.created_at), mono: true },
+            ];
+            cells.forEach(function (cell) {
+              var td = document.createElement("td");
+              if (cell.mono) td.className = "mono";
+              td.textContent = cell.value || "—";
+              tr.appendChild(td);
+            });
+
+            tr.addEventListener("click", function () {
+              rememberIds(user.user_id, user.reference_key);
+              activateTab("retrieve", false);
+            });
+            tbody.appendChild(tr);
+          });
+        } catch (err) {
+          showAlert("users-alert", err.message || String(err));
+        } finally {
+          setBusy(button, false);
+        }
+      }
+
+      function initUsers() {
+        $("refresh-users").addEventListener("click", loadUsers);
+      }
+
+      /* ---------- Tab 4: Vault ---------- */
+
+      function vaultRefOrAlert() {
+        var ref = $("vault-ref").value.trim();
+        hideAlert("vault-alert");
+        hideSuccess("vault-success");
+        if (!ref) {
+          showAlert(
+            "vault-alert",
+            "Enter a reference_key first — register a user in tab 1 to get one."
+          );
+          $("vault-ref").focus();
+          return null;
+        }
+        saveLocal(LS.referenceKey, ref);
+        return ref;
+      }
+
+      function initVault() {
+        $("vault-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          $("vault-masked-btn").click();
+        });
+
+        $("vault-masked-btn").addEventListener("click", async function () {
+          var ref = vaultRefOrAlert();
+          if (!ref) return;
+          var button = $("vault-masked-btn");
+          setBusy(button, true, "Loading…");
+          try {
+            var data = await apiFetch(
+              getVaultBase(),
+              "/masked/" + encodeURIComponent(ref),
+              {},
+              "vault-api"
+            );
+
+            var entries = Object.keys(data || {}).map(function (key) {
+              return {
+                label: key,
+                value: data[key],
+                plain: key !== "aadhaar_number" && key !== "email" && key !== "phone",
+                masked:
+                  key === "aadhaar_number" || key === "email" || key === "phone",
+              };
+            });
+            renderKv("vault-kv-wrap", entries);
+            $("vault-raw-json").textContent = JSON.stringify(data, null, 2);
+            $("vault-result").classList.add("visible");
+          } catch (err) {
+            $("vault-result").classList.remove("visible");
+            if (err instanceof ApiError && err.status === 404) {
+              showAlert(
+                "vault-alert",
+                "Reference key not found (or already deleted): “" +
+                  ref +
+                  "”. " +
+                  err.message
+              );
+            } else {
+              showAlert("vault-alert", err.message || String(err));
+            }
+          } finally {
+            setBusy(button, false);
+          }
+        });
+
+        $("vault-delete-btn").addEventListener("click", async function () {
+          var ref = vaultRefOrAlert();
+          if (!ref) return;
+          if (
+            !window.confirm(
+              "Soft-delete vault data for reference_key “" +
+                ref +
+                "”?\n\nAfter this, GET /masked/{ref} and detokenize will return 404."
+            )
+          ) {
+            return;
+          }
+          var button = $("vault-delete-btn");
+          setBusy(button, true, "Deleting…");
+          try {
+            var data = await apiFetch(
+              getVaultBase(),
+              "/delete/" + encodeURIComponent(ref),
+              { method: "DELETE" },
+              "vault-api"
+            );
+            $("vault-result").classList.remove("visible");
+            showSuccess(
+              "vault-success",
+              "Deleted: " +
+                (data && data.message ? data.message : "soft delete complete") +
+                " (reference_key: " +
+                ((data && data.reference_key) || ref) +
+                "). Verify it: press “Get masked data” above — it should now return 404."
+            );
+            checkHealth();
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 404) {
+              showAlert(
+                "vault-alert",
+                "Reference key not found: “" + ref + "”. It may already be deleted. (" + err.message + ")"
+              );
+            } else {
+              showAlert("vault-alert", err.message || String(err));
+            }
+          } finally {
+            setBusy(button, false);
+          }
+        });
+      }
+
+      /* ---------- Init ---------- */
+
+      document.addEventListener("DOMContentLoaded", function () {
+        initSettings();
+        initTabs();
+        initRememberedIds();
+        initRegister();
+        initRetrieve();
+        initUsers();
+        initVault();
+        checkHealth();
+      });
+    </script>
+  </body>
+</html>

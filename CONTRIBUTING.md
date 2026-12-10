@@ -22,7 +22,7 @@ Thank you for your interest in contributing!
 **Before submitting:**
 - Fork the repository
 - Create a feature branch: `git checkout -b feature/your-feature`
-- Run tests: `./test_vault.sh`
+- Run tests: `pytest -q`
 - Ensure code follows existing style
 
 **PR guidelines:**
@@ -45,9 +45,9 @@ source venv/bin/activate
 pip install -r requirements.txt
 
 # Run tests
-./test_vault.sh
+pytest -q
 
-# Run locally
+# Run locally (APIs + web page/demo on http://localhost:8081)
 docker compose up -d
 ```
 

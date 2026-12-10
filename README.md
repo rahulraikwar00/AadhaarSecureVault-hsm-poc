@@ -7,299 +7,211 @@
 
 A self-installable, open-source proof-of-concept for secure on-premises Aadhaar storage using tokenization and HSM-backed encryption.
 
+> ⚠️ Proof-of-concept only — mock HSM by default, in-memory vault, no authentication or TLS. Do not use with real Aadhaar numbers. See [SECURITY.md](SECURITY.md).
+
 ## Overview
 
-This project implements a **Tokenization + Vault Architecture** for securely storing and managing Aadhaar data:
+This project implements a **two-service tokenization architecture**:
 
-- **Tokenization**: Sensitive Aadhaar data is replaced with secure tokens (T-UUID format)
-- **Vault**: Encrypted storage with field-level masking
-- **HSM Integration**: Hardware Security Module for cryptographic operations
-- **Audit Logging**: Complete audit trail of all operations
+- **business-api** never stores a plaintext Aadhaar number. Its SQLite database holds only `user_id`, `reference_key`, `name`, and `created_at`.
+- **vault-api** receives the full Aadhaar payload, encrypts it behind an HSM interface, and returns a `reference_key` (`ref-`UUID) plus a masked Aadhaar value.
+- Retrieval reverses the flow: business-api looks up the reference key, vault-api decrypts, and the full payload is returned — proving the encrypt → store-token → decrypt round-trip.
 
-### Key Features
+### Key features
 
-- Token-based storage (no raw Aadhaar exposed)
-- Field-level data masking (Aadhaar, email, phone)
-- Input validation (Aadhaar format, email, phone)
-- Secure delete (soft delete, data not immediately removed)
-- Duplicate detection
-- Prometheus metrics
-- Grafana dashboard support
+- Token-only storage in the business service (no plaintext Aadhaar column anywhere)
+- HSM-backed encryption in the vault — mock HSM by default, SoftHSM2 via PKCS#11 when configured
+- Field-level masking (Aadhaar, email, phone) for safe display/logging
+- Soft delete by reference key; afterwards masked reads and detokenization return 404
+- Interactive browser demo served by Docker Compose — no manual page server needed
 
 ## Architecture
 
-![Architecture Diagram](architecture.png)
+![Architecture Diagram](docs/architecture.png)
 
-## Quick Start
+Source: [docs/architecture.mmd](docs/architecture.mmd) (regenerate the PNG with
+`npx @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.png`).
 
-```bash
-# Clone and run
-git clone https://github.com/rahulraikwar/aadhaar-hsm-poc.git
-cd aadhaar-hsm-poc
-docker compose up -d
-
-# Test the API
-curl http://localhost:8000/health
+```text
+Browser ──:8081──▶ web (nginx)          serves index.html + demo.html
+        ──:8000──▶ business-api ──────▶ vault-api :8001
+        ──:8001──▶ vault-api            tokenize / detokenize (internal)
+                                      masked / delete (direct from browser)
 ```
+
+| Service        | Port (host) | Stores |
+| -------------- | ----------- | ------ |
+| `web` (nginx)  | 8081        | Nothing — serves `index.html`, `demo.html`, `logo.svg` (read-only mounts) |
+| `business-api` | 8000        | SQLite rows: `user_id`, `reference_key`, `name`, `created_at` only |
+| `vault-api`    | 8001        | Encrypted payloads in memory, keyed by `reference_key`; masked copies |
+
+All three services share the `aadhaar-network` Docker network. business-api talks to vault-api internally over `http://vault-api:8001`; the browser demo calls both APIs directly on their host-published ports.
 
 ## Quick Start
 
 ### Prerequisites
 
-- Docker
-- Docker Compose
+- Docker with Docker Compose
 
-### Installation
+### Run everything
 
 ```bash
-# Clone and navigate
-cd aadhaar-secure-vault
+git clone https://github.com/rahulraikwar00/aadhaar-hsm-poc.git
+cd aadhaar-hsm-poc
 
-# Start all services
-docker compose up -d
+./start.sh            # recommended: builds+starts all services, waits for
+                      # health checks, then prints every URL to open
+                      # add --open to also launch the demo in your browser
 
-# Check status
+# …or manually, without the helper script:
+docker compose up -d --build
 docker compose ps
 ```
 
-### Test the API
+Then open:
+
+- <http://localhost:8081> — project page (`index.html`)
+- <http://localhost:8081/demo.html> — interactive demo (register → retrieve → list → mask/delete)
+
+The demo page shows green/red health indicators for both APIs and the vault's HSM mode (mock/real). If the indicators are red, the APIs are not running — check `docker compose ps` and `docker compose logs`.
+
+### Try the API
 
 ```bash
-# Health check
-curl http://localhost:8000/health
-
-# Store Aadhaar data (returns token)
-curl -X POST http://localhost:8000/vault/store \
+# 1. Register a user (business-api forwards the payload to the vault).
+#    Response contains user_id, reference_key and masked_aadhaar ONLY.
+curl -X POST http://localhost:8000/register \
   -H "Content-Type: application/json" \
   -d '{
     "aadhaar_number": "123456789012",
-    "name": "John Doe",
-    "email": "john@example.com",
+    "name": "Jane Example",
+    "email": "jane@example.com",
     "phone": "9876543210"
   }'
 
-# Retrieve by token
-curl http://localhost:8000/vault/{TOKEN}
+# 2. Retrieve the user — vault-api decrypts the full payload (round-trip).
+curl http://localhost:8000/user/<USER_ID>
 
-# Get masked data only
-curl http://localhost:8000/vault/{TOKEN}/masked
+# 3. List users — reference keys only, no Aadhaar column.
+curl http://localhost:8000/users
 
-# Check for duplicates
-curl -X POST http://localhost:8000/vault/check-duplicate \
-  -H "Content-Type: application/json" \
-  -d '{"aadhaar_number": "123456789012"}'
+# 4. Masked view, direct from vault-api.
+curl http://localhost:8001/masked/<REFERENCE_KEY>
 
-# List all tokens
-curl http://localhost:8000/vault/tokens
+# 5. Soft delete — afterwards the reference returns 404 everywhere.
+curl -X DELETE http://localhost:8001/delete/<REFERENCE_KEY>
 
-# Delete data (soft delete)
-curl -X DELETE http://localhost:8000/vault/{TOKEN}
-
-# Validate token
-curl http://localhost:8000/vault/{TOKEN}/validate
+# Health checks (vault also reports "hsm_mode": "mock" | "real")
+curl http://localhost:8000/health
+curl http://localhost:8001/health
 ```
+
+Use the `user_id` and `reference_key` values from step 1 in steps 2–5.
 
 ## API Endpoints
 
-### Vault Operations
+### business-api (`:8000`)
 
-| Method | Endpoint                  | Description               |
-| ------ | ------------------------- | ------------------------- |
-| POST   | `/vault/store`            | Store Aadhaar → get token |
-| GET    | `/vault/{token}`          | Retrieve full data        |
-| GET    | `/vault/{token}/masked`   | Get masked data           |
-| GET    | `/vault/{token}/validate` | Check token validity      |
-| DELETE | `/vault/{token}`          | Secure delete             |
-| POST   | `/vault/check-duplicate`  | Check if exists           |
-| GET    | `/vault/tokens`           | List all tokens           |
-| GET    | `/vault/audit`            | Audit logs                |
+| Method | Endpoint         | Description |
+| ------ | ---------------- | ----------- |
+| GET    | `/`              | Service info |
+| GET    | `/health`        | Health check |
+| POST   | `/register`      | Tokenize Aadhaar via vault-api; store only the reference key |
+| GET    | `/user/{user_id}` | Look up reference key, detokenize, return full payload |
+| GET    | `/users`         | List users (`user_id`, `reference_key`, `name`, `created_at`) |
 
-### Other Endpoints
+### vault-api (`:8001`)
 
-| Method | Endpoint              | Description             |
-| ------ | --------------------- | ----------------------- |
-| GET    | `/`                   | Service info            |
-| GET    | `/health`             | Health check            |
-| GET    | `/metrics`            | Prometheus metrics      |
-| POST   | `/auth/sign`          | Sign auth request       |
-| GET    | `/admin/keys`         | List HSM keys           |
-| POST   | `/admin/rotate-key`   | Trigger key rotation    |
-| GET    | `/admin/key-status`   | Key rotation status     |
-| GET    | `/admin/audit-log`    | View audit logs         |
+| Method | Endpoint                    | Description |
+| ------ | --------------------------- | ----------- |
+| GET    | `/`                         | Service info incl. `hsm_mode` |
+| GET    | `/health`                   | Health check incl. `hsm_mode` |
+| POST   | `/tokenize`                 | Encrypt payload, return `reference_key` + masked Aadhaar |
+| GET    | `/detokenize/{reference_key}` | Decrypt and return full payload (internal mainly) |
+| GET    | `/masked/{reference_key}`   | Masked payload only |
+| DELETE | `/delete/{reference_key}`   | Soft delete; later reads return 404 |
+| GET    | `/keys`                     | List HSM keys / mock key |
 
-## Security Features
+### web (`:8081`)
 
-### Input Validation
+Static files only: `/` → `index.html`, `/demo.html`, `/logo.svg`. Only those three files are mounted into the container — the rest of the repo (source, config, databases) is not served.
 
-- Aadhaar number: Exactly 12 digits
-- Email: RFC 5322 format
-- Phone: 10-12 digits
-- Name: No special characters
+## Data masking
 
-### Data Masking
+- Aadhaar: `xxxxxxxx9012` (last 4 digits visible)
+- Email: `jxxe@example.com` (first/last character of the local part kept)
+- Phone: `xxxxxx3210` (last 4 digits visible)
 
-- Aadhaar: `xxxxxxxx9012` (last 4 visible)
-- Email: `jxxxxxr@example.com`
-- Phone: `xxxxxx3210`
+## Environment variables
 
-### Sensitive Data Filter
+| Variable           | Default                           | Used by      | Description |
+| ------------------ | --------------------------------- | ------------ | ----------- |
+| `USE_MOCK_HSM`     | `true`                            | vault-api    | `true` = mock HSM; `false` = SoftHSM2 via PKCS#11 |
+| `MOCK_HSM_KEY`     | `aadhaar-hsm-mock-key-2025`       | vault-api    | Mock HSM key material (demo only) |
+| `HSM_LIBRARY`      | `/usr/lib/softhsm/libsofthsm2.so` | vault-api    | SoftHSM library path (real mode only) |
+| `HSM_TOKEN_LABEL`  | `AuthToken`                       | vault-api    | SoftHSM token label (real mode only) |
+| `HSM_USER_PIN`     | `12345678`                        | vault-api    | SoftHSM user PIN (real mode only) |
+| `VAULT_API_URL`    | `http://vault-api:8001`           | business-api | Internal vault-api base URL |
+| `BUSINESS_DB_PATH` | `./business.db`                   | business-api | SQLite database path |
 
-Automatically redacts sensitive fields in logs:
+Note: the vault store is **in-memory** in this POC. Restarting vault-api loses encrypted payloads, after which business-api retrieval for those users returns 404 ("Vault data not found or deleted") even though the business rows remain.
 
-- `aadhaar_number`
-- `biometric_data`
-- `password`, `pin`, `secret`, `token`
+## Project structure
 
-## Environment Variables
-
-| Variable          | Default                           | Description       |
-| ----------------- | --------------------------------- | ----------------- |
-| `HSM_LIBRARY`     | `/usr/lib/softhsm/libsofthsm2.so` | SoftHSM library   |
-| `HSM_TOKEN_LABEL` | `AuthToken`                       | HSM token label   |
-| `HSM_USER_PIN`    | `12345678`                        | HSM user PIN      |
-| `DB_HOST`         | `postgres`                        | Database host     |
-| `DB_NAME`         | `aadhaar_audit`                   | Database name     |
-| `DB_USER`         | `audit_user`                      | Database user     |
-| `DB_PASSWORD`     | `AuditPass2025!`                  | Database password |
-| `API_PORT`        | `8000`                            | API port          |
-
-## Services
-
-| Service    | Port | Credentials               |
-| ---------- | ---- | ------------------------- |
-| API        | 8000 | -                         |
-| Prometheus | 9090 | -                         |
-| Grafana    | 3000 | admin/admin123            |
-| PostgreSQL | 5432 | audit_user/AuditPass2025! |
-
-## Prometheus Metrics
-
-```bash
-# View all metrics
-curl http://localhost:8000/metrics
-
-# Query specific metrics
-vault_store_total           # Total store operations
-vault_retrieve_total      # Total retrieve operations
-vault_delete_total      # Total delete operations
-auth_requests_total    # Auth requests
-hsm_signatures_total  # HSM signatures
-```
-
-## Grafana Setup
-
-1. Open http://localhost:3000
-2. Login: `admin` / `admin123`
-3. Add data source:
-   - Configuration → Data Sources → Add
-   - Select Prometheus
-   - URL: `http://prometheus:9090`
-4. Create dashboard with queries:
-   - `vault_store_total`
-   - `vault_retrieve_total`
-   - `rate(vault_store_total[5m])`
-
-## Running Tests
-
-```bash
-# Run full test suite
-./test_vault.sh
-
-# Expected output: All 16 tests passed
-```
-
-## Project Structure
-
-```
+```text
 aadhaar-hsm-poc/
-├── app/
-│   ├── main.py              # FastAPI application
-│   ├── hsm_wrapper.py     # SoftHSM wrapper
-│   ├── vault.py           # Vault storage
-│   ├── token_manager.py  # Tokenization
-│   ├── security.py       # Validation & filtering
-│   ├── audit_logger.py # Audit logging
-│   └── key_rotation_manager.py
-├── postgress/
-│   └── init.sql
-├── prometheus/
-│   └── prometheus.yml
-├── docker-compose.yml
-├── Dockerfile
+├── index.html              # Project page (served by web at :8081)
+├── demo.html               # Interactive demo (served by web at /demo.html)
+├── logo.svg
+├── docker-compose.yml      # web + business-api + vault-api
+├── start.sh                # Start everything + print URLs (recommended)
+├── stop.sh                 # Stop everything
+├── business_api/
+│   ├── main.py             # /register, /user/{id}, /users, /health (SQLite)
+│   └── Dockerfile
+├── vault_api/
+│   ├── main.py             # /tokenize, /detokenize, /masked, /delete, /keys (HSM)
+│   └── Dockerfile
+├── shared/
+│   └── models.py           # Pydantic models shared by both services
+├── docs/
+│   ├── architecture.mmd    # Diagram source
+│   └── architecture.png    # Rendered diagram
+├── tests/                  # Unit + integration tests (pytest)
 ├── requirements.txt
-├── .env
-├── config.yaml
-├── README.md
-├── architecture.mmd
-├── architecture.png
-└── test_vault.sh          # Test script for validation
+└── README.md
 ```
 
-````
-
-## Testing
-
-### Using Test Script
+## Running tests
 
 ```bash
-# Run the test script
-./test_vault.sh
-
-# Or run manually
-````
-
-### Manual Tests
-
-```bash
-# Test store
-curl -X POST http://localhost:8000/vault/store \
-  -H "Content-Type: application/json" \
-  -d '{"aadhaar_number": "123456789012", "name": "Test"}'
-
-# Test validation
-curl -X POST http://localhost:8000/vault/store \
-  -H "Content-Type: application/json" \
-  -d '{"aadhaar_number": "123"}'  # Should fail
-
-# Test metrics
-curl http://localhost:8000/metrics | grep vault
+pip install -r requirements.txt
+pytest -q
 ```
 
-### Build Docker
-
-```bash
-docker compose build app
-docker compose up -d
-```
-
-### View Logs
-
-```bash
-docker compose logs app
-docker compose logs softhsm
-docker compose logs postgres
-```
+Or exercise the live stack with the curl flow above, or walk through
+<http://localhost:8081/demo.html> in a browser.
 
 ## Stopping
 
 ```bash
-docker compose down
-docker compose down -v  # Remove volumes
+./stop.sh                              # stop all services (recommended)
+# or manually:
+docker compose down                    # stop all services
+docker compose logs -f                 # follow logs while running
 ```
 
 ## Roadmap
 
-- [ ] PostgreSQL-backed vault (production)
-- [ ] HSM field encryption
-- [ ] Correlation ID audit logging
-- [ ] Key rotation
-- [ ] TLS/HTTPS
-- [ ] API authentication
+- [ ] Persistent vault storage (database-backed encrypted payloads)
+- [ ] Hardened real-HSM integration (key ceremony, rotation)
+- [ ] API authentication and authorization
+- [ ] TLS/HTTPS termination
 - [ ] Rate limiting
 
 ## License
 
-MIT - See [LICENSE](LICENSE) file
+MIT — see [LICENSE](LICENSE).
 
 ## Contributing
 
@@ -307,14 +219,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for security policy and vulnerability disclosure.
-
-## Roadmap
-
-- [x] PostgreSQL-backed vault (production)
-- [x] HSM field encryption
-- [x] Correlation ID audit logging
-- [x] Key rotation (manual + auto-scheduler)
-- [ ] TLS/HTTPS
-- [ ] API authentication
-- [ ] Rate limiting
+See [SECURITY.md](SECURITY.md) for security policy and known limitations. This software is a proof-of-concept and is not production-ready.
