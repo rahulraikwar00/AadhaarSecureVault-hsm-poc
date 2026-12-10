@@ -6,7 +6,7 @@ import base64
 import os
 import logging
 from datetime import datetime
-from typing import Optional, Dict
+from typing import Dict
 
 from shared.models import AadhaarData, TokenResponse, VaultData
 
@@ -39,8 +39,11 @@ class MockHSM:
 
         if not self.mock_mode:
             try:
-                from pkcs11 import lib, KeyType, Mechanism
-                library_path = os.getenv("HSM_LIBRARY", "/usr/lib/softhsm/libsofthsm2.so")
+                from pkcs11 import lib
+
+                library_path = os.getenv(
+                    "HSM_LIBRARY", "/usr/lib/softhsm/libsofthsm2.so"
+                )
                 token_label = os.getenv("HSM_TOKEN_LABEL", "AuthToken")
                 user_pin = os.getenv("HSM_USER_PIN", "12345678")
                 self.lib = lib(library_path)
@@ -67,6 +70,7 @@ class MockHSM:
             return result
         else:
             from pkcs11 import Mechanism
+
             key = self._get_or_create_aes_key()
             iv = os.urandom(12)
             mechanism = Mechanism.AES_GCM(iv)
@@ -86,6 +90,7 @@ class MockHSM:
             return decrypted
         else:
             from pkcs11 import Mechanism
+
             key = self._get_or_create_aes_key()
             iv = encrypted_data[:12]
             ciphertext = encrypted_data[12:]
@@ -99,6 +104,7 @@ class MockHSM:
             if hasattr(key, "label") and key.label == label:
                 return key
         from pkcs11 import KeyType
+
         return self.session.generate_key(
             KeyType.AES,
             length=256,
@@ -116,6 +122,7 @@ class MockHSM:
         if self.mock_mode:
             return hashlib.sha256(data).digest()
         from pkcs11 import Mechanism
+
         key = self._get_or_create_aes_key()
         mechanism = Mechanism.RSA_PKCS
         return key.sign(data, mechanism=mechanism)
@@ -126,11 +133,13 @@ class MockHSM:
         keys = []
         for key in self.session.get_objects():
             if hasattr(key, "label") and key.label:
-                keys.append({
-                    "label": key.label,
-                    "key_type": str(key.key_type),
-                    "id": hex(key.id)[:10] if key.id else None,
-                })
+                keys.append(
+                    {
+                        "label": key.label,
+                        "key_type": str(key.key_type),
+                        "id": hex(key.id)[:10] if key.id else None,
+                    }
+                )
         return keys
 
 
@@ -143,7 +152,9 @@ vault_store: Dict[str, VaultData] = {}
 def mask_aadhaar(aadhaar_number: str, visible_digits: int = 4) -> str:
     if len(aadhaar_number) <= visible_digits:
         return "x" * len(aadhaar_number)
-    return "x" * (len(aadhaar_number) - visible_digits) + aadhaar_number[-visible_digits:]
+    return (
+        "x" * (len(aadhaar_number) - visible_digits) + aadhaar_number[-visible_digits:]
+    )
 
 
 def mask_email(email: str) -> str:
@@ -244,6 +255,7 @@ async def detokenize(reference_key: str):
     decrypted_str = decrypted_bytes.decode("utf-8")
 
     import json
+
     data_dict = json.loads(decrypted_str)
     return AadhaarData(**data_dict)
 

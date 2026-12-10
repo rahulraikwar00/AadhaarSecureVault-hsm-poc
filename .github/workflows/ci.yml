@@ -2,37 +2,22 @@ name: CI/CD
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [master, main]
   pull_request:
-    branches: [ master, main ]
+    branches: [master, main]
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_DB: aadhaar_audit
-          POSTGRES_USER: audit_user
-          POSTGRES_PASSWORD: AuditPass2025!
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          
+
       - name: Cache pip packages
         uses: actions/cache@v4
         with:
@@ -40,21 +25,15 @@ jobs:
           key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
           restore-keys: |
             ${{ runner.os }}-pip-
-            
+
       - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install pytest pytest-cov
-          
+        run: pip install -r requirements.txt
+
       - name: Run tests with coverage
-        env:
-          DB_HOST: localhost
-          DB_NAME: aadhaar_audit
-          DB_USER: audit_user
-          DB_PASSWORD: AuditPass2025!
-        run: |
-          pytest --cov=app --cov-report=xml --cov-report=html -v
-          
+        run: >
+          pytest --cov=business_api --cov=vault_api --cov=shared
+          --cov-report=xml --cov-report=term -v
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:
@@ -62,44 +41,75 @@ jobs:
           flags: unittests
           name: codecov-umbrella
           fail_ci_if_error: false
-          
+
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          
+
       - name: Install dependencies
-        run: |
-          pip install flake8 black
-          
+        run: pip install flake8 black
+
       - name: Check code style with Black
-        run: |
-          black --check app/ || true
-          
+        run: black --check business_api vault_api shared
+
       - name: Lint with flake8
+        run: flake8 business_api vault_api shared --max-line-length=100 --ignore=E501,W503
+
+      - name: Check shell scripts
         run: |
-          flake8 app/ --max-line-length=100 --ignore=E501,W503 || true
-          
+          bash -n start.sh stop.sh
+          docker run --rm -v "$GITHUB_WORKSPACE:/mnt" -w /mnt koalaman/shellcheck:stable start.sh stop.sh
+
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-        
-      - name: Build Docker image
+
+      - name: Validate Compose configuration
+        run: docker compose config -q
+
+      - name: Build and start services (web + business-api + vault-api)
+        run: ./start.sh
+
+      - name: Verify web page and demo are served
         run: |
-          docker build -t aadhaar-hsm-poc:test .
-          
-      - name: Test Docker image runs
+          curl -fsS http://localhost:8081/ -o /tmp/index.html
+          grep -qi "Aadhaar Secure Vault" /tmp/index.html
+          curl -fsS http://localhost:8081/demo.html -o /tmp/demo.html
+          grep -qi "Visual Demo" /tmp/demo.html
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8081/.env)
+          test "$code" = "404"
+
+      - name: Smoke test API flow (register → retrieve → masked → delete)
         run: |
-          docker run -d --name test-app aadhaar-hsm-poc:test
-          sleep 5
-          docker logs test-app
-          docker stop test-app || true
+          register=$(curl -fsS -X POST http://localhost:8000/register \
+            -H "Content-Type: application/json" \
+            -d '{"aadhaar_number":"123456789012","name":"Jane Example","email":"jane@example.com","phone":"9876543210"}')
+          echo "$register"
+          test "$(echo "$register" | jq -r .masked_aadhaar)" = "xxxxxxxx9012"
+          user_id=$(echo "$register" | jq -r .user_id)
+          reference_key=$(echo "$register" | jq -r .reference_key)
+
+          curl -fsS http://localhost:8000/user/$user_id \
+            | jq -e '.aadhaar_number == "123456789012" and .email == "jane@example.com"'
+
+          curl -fsS http://localhost:8001/masked/$reference_key \
+            | jq -e '.aadhaar_number == "xxxxxxxx9012" and .phone == "xxxxxx3210"'
+
+          curl -fsS -X DELETE http://localhost:8001/delete/$reference_key
+
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8001/masked/$reference_key)
+          test "$code" = "404"
+
+      - name: Stop services
+        if: always()
+        run: ./stop.sh

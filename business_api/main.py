@@ -6,7 +6,6 @@ import os
 import logging
 import httpx
 from datetime import datetime
-from typing import Optional
 
 from shared.models import (
     AadhaarData,
@@ -43,14 +42,16 @@ def get_db():
 def init_db():
     """Initialize SQLite tables"""
     conn = get_db()
-    conn.execute("""
+    conn.execute(
+        """
         CREATE TABLE IF NOT EXISTS users (
             user_id TEXT PRIMARY KEY,
             reference_key TEXT NOT NULL,
             name TEXT,
             created_at TEXT NOT NULL
         )
-    """)
+    """
+    )
     conn.commit()
     conn.close()
 
