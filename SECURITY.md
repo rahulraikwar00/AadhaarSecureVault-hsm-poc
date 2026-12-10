@@ -34,8 +34,8 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 
 ### Known Limitations
 
-1. **HSM Compatibility**: SoftHSM is used for development; production requires hardware HSM
-2. **Encryption**: Current implementation uses AES-GCM but may need additional hardening
+1. **HSM Compatibility**: A mock HSM is used by default for the demo; SoftHSM2 via PKCS#11 is used when configured (`USE_MOCK_HSM=false`). Production use requires a hardware HSM review.
+2. **Encryption**: In mock mode, encryption is a demo-only XOR/base64 scheme and provides no real confidentiality. In real (SoftHSM) mode, payloads are AES-GCM encrypted with an HSM-held key.
 3. **No API Authentication**: Currently no authentication on endpoints
 4. **No Rate Limiting**: Vulnerable to abuse without proper configuration
 
@@ -51,19 +51,18 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 
 ### Data Protection
 
-- Aadhaar numbers are stored as tokens, not plaintext
-- Field-level masking applied to sensitive data
-- SHA-256 hashing for duplicate detection
-- Soft-delete for data removal (audit trail)
+- The business database stores only a reference key (`reference_key`) — never plaintext Aadhaar
+- The vault encrypts the full payload (in memory in this POC) and applies field-level masking to sensitive fields
+- Soft delete by reference key: masked reads and detokenization return 404 afterwards
 
 ### Dependency Security
 
 This project uses the following key dependencies. Ensure you keep them updated:
 
-- `python-pkcs11` - HSM interface
-- `psycopg2` - PostgreSQL driver
-- `fastapi` - Web framework
-- `cryptography` - Encryption primitives
+- `fastapi` / `uvicorn` - API framework and server
+- `pydantic` - Request/response schemas
+- `httpx` - business-api → vault-api client
+- `python-pkcs11` - HSM interface (optional; only imported in real-HSM mode, with mock fallback)
 
 ### License
 

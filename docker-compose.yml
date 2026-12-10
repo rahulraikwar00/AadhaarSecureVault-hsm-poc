@@ -37,6 +37,22 @@ services:
       - aadhaar-network
     restart: unless-stopped
 
+  web:
+    image: nginx:alpine
+    container_name: aadhaar-web
+    ports:
+      - "8081:80"
+    volumes:
+      - ./index.html:/usr/share/nginx/html/index.html:ro
+      - ./demo.html:/usr/share/nginx/html/demo.html:ro
+      - ./logo.svg:/usr/share/nginx/html/logo.svg:ro
+    depends_on:
+      - business-api
+      - vault-api
+    networks:
+      - aadhaar-network
+    restart: unless-stopped
+
 networks:
   aadhaar-network:
     driver: bridge
